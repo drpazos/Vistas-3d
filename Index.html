@@ -1,0 +1,2802 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visor de Vistas 3D — Tecnología y Dibujo Técnico</title>
+  <style>
+    :root {
+      --bg-top: #f7f8fa;
+      --bg-bottom: #e8ecf2;
+      --panel: rgba(255, 255, 255, 0.94);
+      --panel-border: rgba(15, 23, 42, 0.12);
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #1caad9;
+      --accent-soft: rgba(28, 170, 217, 0.14);
+      --indigo: #4338ca;
+      --indigo-soft: rgba(67, 56, 202, 0.10);
+      --indigo-border: rgba(67, 56, 202, 0.28);
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.10);
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.10);
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text);
+      background: radial-gradient(circle at 50% 30%, var(--bg-top) 0%, var(--bg-bottom) 100%);
+    }
+
+    #canvas-container {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    #canvas-container canvas {
+      position: absolute;
+      inset: 0;
+      display: block;
+    }
+
+    .topbar {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .topbar-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .brand-box {
+      pointer-events: auto;
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      padding: 8px 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .toolbar {
+      pointer-events: auto;
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      padding: 6px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .toolbar.is-hidden,
+    .paint-dock.is-hidden,
+    .profe-panel.is-hidden {
+      display: none;
+    }
+
+    .profe-panel {
+      pointer-events: auto;
+      align-self: flex-end;
+      max-width: 100%;
+      background: rgba(238, 242, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--indigo-border);
+      border-radius: var(--radius);
+      padding: 8px 12px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .profe-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .profe-badge {
+      background: var(--indigo);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+    }
+
+    .profe-field-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #312e81;
+      background: rgba(255, 255, 255, 0.75);
+      border: 1px solid rgba(67, 56, 202, 0.2);
+      border-radius: 8px;
+      padding: 3px 8px;
+    }
+
+    .profe-field-inline input[type="text"] {
+      width: 145px;
+      padding: 3px 6px;
+      font-size: 11px;
+      border-radius: 6px;
+    }
+
+    .profe-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #1e1b4b;
+      background: rgba(255, 255, 255, 0.8);
+      border: 1px solid rgba(67, 56, 202, 0.22);
+      border-radius: 8px;
+      padding: 5px 8px;
+      cursor: pointer;
+    }
+
+    .profe-check input[type="checkbox"] {
+      accent-color: var(--indigo);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .panel-toggle-chip {
+      pointer-events: auto;
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      padding: 8px 12px;
+      box-shadow: var(--shadow);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .panel-toggle-chip:hover {
+      background: #fff;
+    }
+
+    .paint-reopen-chip {
+      position: absolute;
+      bottom: 16px;
+      left: 14px;
+      z-index: 10;
+      display: none;
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      padding: 8px 12px;
+      box-shadow: var(--shadow);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .paint-reopen-chip.visible {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .paint-reopen-chip:hover {
+      background: #fff;
+    }
+
+    .sep {
+      width: 1px;
+      height: 22px;
+      background: var(--panel-border);
+      margin: 0 2px;
+    }
+
+    button, .file-label, select {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    select {
+      border-color: var(--panel-border);
+      background: #fff;
+    }
+
+    button:hover:not(:disabled), .file-label:hover {
+      background: rgba(15, 23, 42, 0.05);
+    }
+
+    button:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+
+    button.active {
+      background: var(--accent-soft);
+      color: #0284c7;
+      border-color: rgba(28, 170, 217, 0.35);
+    }
+
+    button.btn-profe {
+      border-color: var(--indigo-border);
+      color: var(--indigo);
+      background: #fff;
+    }
+
+    button.btn-profe.active {
+      background: var(--indigo);
+      color: #fff;
+      border-color: var(--indigo);
+    }
+
+    button.btn-profe-action, .file-label.btn-profe-action {
+      border-color: rgba(67, 56, 202, 0.25);
+      background: #fff;
+      color: #1e1b4b;
+    }
+
+    button.btn-profe-action:hover:not(:disabled),
+    .file-label.btn-profe-action:hover {
+      background: #e0e7ff;
+    }
+
+    button.btn-profe-save {
+      background: var(--indigo);
+      color: #fff;
+      border-color: var(--indigo);
+    }
+
+    button.btn-profe-save:hover:not(:disabled) {
+      background: #3730a3;
+    }
+
+    button.btn-icon {
+      padding: 7px 8px;
+      border-color: var(--panel-border);
+      background: #fff;
+    }
+
+    button.btn-icon.danger:hover:not(:disabled) {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: rgba(220, 38, 38, 0.3);
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="number"] {
+      user-select: text;
+      width: 100%;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      background: #fff;
+      outline: none;
+    }
+
+    input[type="text"]:focus,
+    input[type="password"]:focus,
+    input[type="number"]:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .paint-dock {
+      position: absolute;
+      bottom: 16px;
+      left: 14px;
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      box-shadow: var(--shadow);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: calc(100vw - 28px);
+    }
+
+    .paint-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .paint-header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .paint-header strong {
+      color: var(--text);
+      font-size: 12px;
+    }
+
+    .btn-mini-hide {
+      padding: 2px 7px;
+      font-size: 11px;
+      border: 1px solid var(--panel-border);
+      background: #fff;
+      border-radius: 6px;
+      color: var(--muted);
+    }
+
+    .btn-mini-hide:hover {
+      color: var(--text);
+      background: rgba(15, 23, 42, 0.05);
+    }
+
+    .paint-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .style-buttons {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .style-tile {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 2px solid rgba(15, 23, 42, 0.20);
+      background-color: #e2e8f0;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .style-tile.with-grid {
+      background-image:
+        linear-gradient(to right, rgba(15, 23, 42, 0.45) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(15, 23, 42, 0.45) 1px, transparent 1px);
+      background-size: 9px 9px;
+    }
+
+    .style-tile:hover {
+      transform: translateY(-1px);
+    }
+
+    .style-tile.selected {
+      transform: scale(1.1);
+      border-color: var(--text);
+      box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent);
+    }
+
+    .row-sep {
+      width: 1px;
+      height: 24px;
+      background: var(--panel-border);
+    }
+
+    .swatches {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 2px solid rgba(15, 23, 42, 0.18);
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .swatch:hover {
+      transform: translateY(-1px);
+    }
+
+    .swatch.selected {
+      transform: scale(1.1);
+      border-color: var(--text);
+      box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent);
+    }
+
+    .swatch.eraser {
+      background: linear-gradient(135deg, #fff 45%, #ef4444 45%, #ef4444 55%, #fff 55%);
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .status-badge {
+      position: absolute;
+      bottom: 16px;
+      right: 14px;
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      padding: 8px 12px;
+      box-shadow: var(--shadow);
+      z-index: 10;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    .status-badge strong {
+      color: var(--text);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.38);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #fff;
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+      max-width: 420px;
+      width: 100%;
+      max-height: 92vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .modal-title {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .modal-desc {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .modal-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .preset-chip {
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid var(--panel-border);
+      border-radius: 6px;
+      background: #f8fafc;
+      color: var(--text);
+    }
+
+    .preset-chip.active {
+      background: var(--indigo-soft);
+      border-color: var(--indigo-border);
+      color: var(--indigo);
+    }
+
+    .modal-error {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--danger);
+      display: none;
+    }
+
+    .modal-error.visible {
+      display: block;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .btn-primary:hover {
+      background: #1594be;
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #fff;
+      border-color: var(--danger);
+    }
+
+    .btn-danger:hover {
+      background: #b91c1c;
+    }
+
+    .btn-secondary {
+      border-color: var(--panel-border);
+      background: #f8fafc;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #0f172a;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 9px 14px;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.28);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 80;
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 768px) {
+      .paint-dock,
+      .paint-reopen-chip {
+        bottom: 68px;
+      }
+      .status-badge {
+        bottom: 12px;
+        left: 14px;
+        right: 14px;
+        text-align: left;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="topbar">
+    <div class="topbar-main">
+      <div class="brand-box">
+        <div class="brand-title" id="brandTitle">Visor de Vistas 3D</div>
+        <div class="brand-sub" id="brandSub">Tecnología y Dibujo Técnico · Isometría ↔ Vistas</div>
+      </div>
+
+      <div class="toolbar" id="topToolbar">
+        <select id="pieceSelect" title="Seleccionar pieza"></select>
+
+        <div class="sep"></div>
+
+        <button data-view="iso" class="active">Isometría</button>
+        <button data-view="alzado">Alzado</button>
+        <button data-view="planta">Planta</button>
+        <button data-view="perfil_izq">Perfil IZQ.</button>
+        <button data-view="perfil_der">Perfil DER.</button>
+        <button data-view="posterior" class="extra-view-btn" style="display:none;">Posterior</button>
+        <button data-view="planta_inf" class="extra-view-btn" style="display:none;">Planta inf.</button>
+
+        <div class="sep"></div>
+
+        <button id="btnProjMode" class="active" title="Alternar entre Ortogonal y Perspectiva">Modo: Ortogonal</button>
+        <button id="btnGridToggle" class="active" title="Mostrar u ocultar cuadrícula del suelo">Suelo: ON</button>
+        <button id="btnRefToggle" class="active" title="Mostrar u ocultar referencia (dummy y flecha)">Referencia: ON</button>
+        <button id="btnHiddenEdges" style="display:none;" title="Mostrar aristas ocultas discontinuas">Ocultas: OFF</button>
+        <button id="btnResetColors" title="Restablecer todas las caras">Limpiar</button>
+
+        <div class="sep"></div>
+
+        <button id="btnTeacherMode" class="btn-profe" title="Desbloquear opciones de profesor">🔒 Modo Profe</button>
+        <button id="btnToggleTopPanel" class="btn-icon" title="Ocultar barra superior">▲</button>
+      </div>
+
+      <button id="btnShowTopPanel" class="panel-toggle-chip" style="display: none;" title="Mostrar barra superior">▼ Panel vistas</button>
+    </div>
+
+    <div class="profe-panel is-hidden" id="profePanel">
+      <div class="profe-row">
+        <span class="profe-badge">Modo Profe</span>
+
+        <label class="file-label btn-profe-action" title="Importar modelo .glb o .gltf">
+          <span>+ Importar 3D</span>
+          <input type="file" id="glbInput" accept=".glb,.gltf" />
+        </label>
+
+        <label class="file-label btn-profe-action" title="Recuperar piezas desde un visor HTML anterior guardado">
+          <span>📂 Importar de HTML</span>
+          <input type="file" id="legacyHtmlInput" accept=".html,.htm" />
+        </label>
+
+        <button id="btnEditPiece" class="btn-profe-action" title="Editar nombre, perfil, escala y cuadrícula de la pieza actual">✎ Editar pieza</button>
+        <button id="btnDeletePiece" class="btn-icon danger" title="Eliminar la pieza seleccionada">🗑 Eliminar</button>
+
+        <div class="sep"></div>
+
+        <button id="btnSaveHtml" class="btn-profe-save" title="Exportar un HTML para alumnos con las piezas y opciones configuradas">💾 Guardar HTML</button>
+        <button id="btnExitProfe" class="btn-profe-action" title="Cerrar el Modo Profe y volver a la vista de alumno">Salir</button>
+      </div>
+
+      <div class="profe-row">
+        <label class="profe-field-inline">
+          Título:
+          <input type="text" id="cfgTitle" value="Visor de Vistas 3D" />
+        </label>
+        <label class="profe-field-inline">
+          Subtítulo:
+          <input type="text" id="cfgSubtitle" value="Tecnología y Dibujo Técnico · Isometría ↔ Vistas" />
+        </label>
+        <label class="profe-check" title="Permite a los alumnos colorear caras y poner cuadrícula">
+          <input type="checkbox" id="cfgShowPaintDock" checked />
+          Pintar caras
+        </label>
+        <label class="profe-check" title="Muestra el muñeco y la flecha de alzado">
+          <input type="checkbox" id="cfgShowRefToggle" checked />
+          Referencia
+        </label>
+        <label class="profe-check" title="Añade Posterior y Planta inferior (cursos avanzados)">
+          <input type="checkbox" id="cfgShowExtraViews" />
+          6 vistas
+        </label>
+        <label class="profe-check" title="Habilita el botón de aristas ocultas discontinuas">
+          <input type="checkbox" id="cfgEnableHiddenEdges" />
+          Aristas ocultas
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal PIN Modo Profe -->
+  <div class="modal-backdrop" id="pinModal">
+    <div class="modal-card" style="max-width:340px;">
+      <div class="modal-title">Acceso al Modo Profe</div>
+      <div class="modal-desc">
+        Introduce el PIN de profesor para gestionar piezas, ajustar escalas y configurar opciones avanzadas del visor.
+      </div>
+      <div class="modal-field">
+        <label for="pinInput">PIN</label>
+        <input type="password" id="pinInput" placeholder="Introduce el PIN..." autocomplete="off" />
+      </div>
+      <div class="modal-error" id="pinError">PIN incorrecto. Inténtalo de nuevo.</div>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="cancelPinBtn">Cancelar</button>
+        <button type="button" class="btn-primary" id="confirmPinBtn">Desbloquear</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Importar / Editar pieza -->
+  <div class="modal-backdrop" id="pieceModal">
+    <div class="modal-card">
+      <div class="modal-title" id="pieceModalTitle">Importar modelo 3D</div>
+      <div class="modal-desc" id="pieceModalDesc">
+        Configura cómo debe colocarse la pieza en el espacio 3D. Puedes elegir una escala exacta (1:1) o ajustar su lado mayor a cualquier número de módulos.
+      </div>
+
+      <div class="modal-field">
+        <label for="pieceNameInput">Nombre de la pieza en el visor</label>
+        <input type="text" id="pieceNameInput" placeholder="Ej.: P1" />
+      </div>
+
+      <div class="modal-field">
+        <label for="pieceProfileSelect">Perfil visible en isometría inicial</label>
+        <select id="pieceProfileSelect">
+          <option value="right">Perfil derecho</option>
+          <option value="left">Perfil izquierdo</option>
+        </select>
+      </div>
+
+      <div class="modal-field">
+        <label for="pieceScaleMode">Escala del modelo 3D</label>
+        <select id="pieceScaleMode">
+          <option value="maxSpan">Ajustar lado mayor a N unidades (genérico)</option>
+          <option value="native">Tamaño original del archivo (1:1)</option>
+        </select>
+      </div>
+
+      <div class="modal-field" id="pieceTargetSpanRow">
+        <label for="pieceTargetSpanInput">Tamaño del lado mayor (unidades / módulos)</label>
+        <div class="preset-row" id="spanPresets">
+          <button type="button" class="preset-chip" data-span="2">2×2×2</button>
+          <button type="button" class="preset-chip" data-span="3">3×3×3</button>
+          <button type="button" class="preset-chip" data-span="4">4×4×4</button>
+          <button type="button" class="preset-chip" data-span="5">5×5×5</button>
+          <button type="button" class="preset-chip" data-span="6">6×6×6</button>
+          <button type="button" class="preset-chip" data-span="8">8×8×8</button>
+        </div>
+        <input type="number" id="pieceTargetSpanInput" min="0.2" max="500" step="0.5" value="4" />
+      </div>
+
+      <div class="modal-field">
+        <label for="pieceGridStepInput">Paso de cuadrícula al pintar caras (unidades)</label>
+        <div class="preset-row" id="gridPresets">
+          <button type="button" class="preset-chip" data-step="0.5">0.5</button>
+          <button type="button" class="preset-chip" data-step="1">1 (Estándar)</button>
+          <button type="button" class="preset-chip" data-step="2">2</button>
+        </div>
+        <input type="number" id="pieceGridStepInput" min="0.1" max="100" step="0.5" value="1" />
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="cancelPieceModalBtn">Cancelar</button>
+        <button type="button" class="btn-primary" id="confirmPieceModalBtn">Guardar pieza</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Confirmar eliminación -->
+  <div class="modal-backdrop" id="confirmDeleteModal">
+    <div class="modal-card" style="max-width:340px;">
+      <div class="modal-title">Eliminar pieza</div>
+      <div class="modal-desc">
+        ¿Seguro que quieres eliminar <strong id="deletePieceName"></strong> de este visor?
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="cancelDeleteBtn">Cancelar</button>
+        <button type="button" class="btn-danger" id="confirmDeleteBtn">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="paint-dock" id="paintDock">
+    <div class="paint-header">
+      <div class="paint-header-left">
+        <strong>Pintar cara</strong>
+        <button type="button" id="btnTogglePaintPanel" class="btn-mini-hide" title="Ocultar panel Pintar cara">▼ Ocultar</button>
+      </div>
+      <span id="activePaintSummary">Neutro (Base) · Sin cuadrícula</span>
+    </div>
+    <div class="paint-row">
+      <div class="style-buttons" id="styleButtons">
+        <button class="style-tile selected" data-grid="false" data-label="Sin cuadrícula" title="Color liso (sin cuadrícula)"></button>
+        <button class="style-tile with-grid" data-grid="true" data-label="Con cuadrícula" title="Color + cuadrícula"></button>
+      </div>
+      <div class="row-sep"></div>
+      <div class="swatches" id="swatches">
+        <button class="swatch selected" data-color="#d8dee6" data-name="Neutro (Base)" style="background:#d8dee6;" title="Neutro"></button>
+        <button class="swatch" data-color="#ef4444" data-name="Rojo" style="background:#ef4444;" title="Rojo"></button>
+        <button class="swatch" data-color="#2563eb" data-name="Azul" style="background:#2563eb;" title="Azul"></button>
+        <button class="swatch" data-color="#eab308" data-name="Amarillo" style="background:#eab308;" title="Amarillo"></button>
+        <button class="swatch" data-color="#f472b6" data-name="Rosa / Malva" style="background:#f472b6;" title="Rosa / Malva"></button>
+        <button class="swatch" data-color="#4ade80" data-name="Verde" style="background:#4ade80;" title="Verde"></button>
+        <button class="swatch eraser" data-color="#d8dee6" data-name="Borrar color" title="Borrar color">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <button type="button" id="btnShowPaintPanel" class="paint-reopen-chip" title="Mostrar panel Pintar cara">▲ Pintar cara</button>
+
+  <div class="status-badge">
+    <div>
+      <strong id="viewLabel">Vista: Isometría</strong> ·
+      <strong id="projLabel">Ortogonal</strong> ·
+      <strong id="dimLabel">4 × 4 × 4</strong>
+    </div>
+    <div id="hintLabel">Clic en una cara para colorear · Arrastra para orbitar</div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+    const DEFAULT_ISO_PROFILE_SIDE = 'right';
+    const BASE_COLOR_HEX = '#d8dee6';
+    const PIN_SHA256 = '5ce902f4aaee9faffb412c09362faa0293fb204950a88bbd70d8976c5eb28e25';
+
+    const IDB_NAME = 'visor_vistas_generic_db';
+    const IDB_STORE = 'viewer_states';
+
+    // /*__EMBEDDED_SCOPE_START__*/
+    const EMBEDDED_SCOPE_ID = 'master';
+    // /*__EMBEDDED_SCOPE_END__*/
+
+    // /*__EMBEDDED_PIECES_START__*/
+    const EMBEDDED_PIECES = [];
+    // /*__EMBEDDED_PIECES_END__*/
+
+    // /*__EMBEDDED_DELETED_BUILTINS_START__*/
+    const EMBEDDED_DELETED_BUILTINS = [];
+    // /*__EMBEDDED_DELETED_BUILTINS_END__*/
+
+    // /*__EMBEDDED_BUILTIN_OVERRIDES_START__*/
+    const EMBEDDED_BUILTIN_OVERRIDES = {};
+    // /*__EMBEDDED_BUILTIN_OVERRIDES_END__*/
+
+    // /*__EMBEDDED_CONFIG_START__*/
+    const EMBEDDED_CONFIG = {
+      title: 'Visor de Vistas 3D',
+      subtitle: 'Tecnología y Dibujo Técnico · Isometría ↔ Vistas',
+      showPaintDock: true,
+      showRefToggle: true,
+      showExtraViews: false,
+      enableHiddenEdges: false
+    };
+    // /*__EMBEDDED_CONFIG_END__*/
+
+    const SHA256_K = [
+      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+    ];
+
+    function rotr(n, x) {
+      return (x >>> n) | (x << (32 - n));
+    }
+
+    function sha256Hex(str) {
+      const bytes = new TextEncoder().encode(str);
+      const bitLen = bytes.length * 8;
+      const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+      const padded = new Uint8Array(paddedLen);
+      padded.set(bytes);
+      padded[bytes.length] = 0x80;
+      const view = new DataView(padded.buffer);
+      view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+      view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+
+      const H = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+        0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+      ];
+      const w = new Uint32Array(64);
+      for (let off = 0; off < paddedLen; off += 64) {
+        for (let i = 0; i < 16; i++) w[i] = view.getUint32(off + i * 4, false);
+        for (let i = 16; i < 64; i++) {
+          const s0 = rotr(7, w[i - 15]) ^ rotr(18, w[i - 15]) ^ (w[i - 15] >>> 3);
+          const s1 = rotr(17, w[i - 2]) ^ rotr(19, w[i - 2]) ^ (w[i - 2] >>> 10);
+          w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+        }
+        let [a, b, c, d, e, f, g, h] = H;
+        for (let i = 0; i < 64; i++) {
+          const S1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
+          const ch = (e & f) ^ (~e & g);
+          const temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+          const S0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
+          const maj = (a & b) ^ (a & c) ^ (b & c);
+          const temp2 = (S0 + maj) >>> 0;
+          h = g; g = f; f = e; e = (d + temp1) >>> 0;
+          d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+        }
+        H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0;
+        H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+        H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0;
+        H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+      }
+      return H.map((x) => x.toString(16).padStart(8, '0')).join('');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('visible'), 2800);
+    }
+
+    function openViewerDb() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) {
+          reject(new Error('IndexedDB no disponible'));
+          return;
+        }
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE, { keyPath: 'scopeId' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function readStateFromDb() {
+      try {
+        const db = await openViewerDb();
+        return await new Promise((resolve) => {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const store = tx.objectStore(IDB_STORE);
+          const getReq = store.get(EMBEDDED_SCOPE_ID);
+          getReq.onsuccess = () => resolve(getReq.result || null);
+          getReq.onerror = () => resolve(null);
+        });
+      } catch {
+        return null;
+      }
+    }
+
+    async function writeStateToDb(payload) {
+      try {
+        const db = await openViewerDb();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          const store = tx.objectStore(IDB_STORE);
+          store.put({ scopeId: EMBEDDED_SCOPE_ID, ...payload });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (err) {
+        console.warn('No se pudo guardar el estado en IndexedDB:', err);
+      }
+    }
+
+    const container = document.getElementById('canvas-container');
+    container.innerHTML = '';
+
+    const scene = new THREE.Scene();
+    const aspect = Math.max(container.clientWidth, 1) / Math.max(container.clientHeight, 1);
+    const frustumSize = 8.5;
+
+    const perspCamera = new THREE.PerspectiveCamera(35, aspect, 0.05, 5000);
+    const orthoCamera = new THREE.OrthographicCamera(
+      (-frustumSize * aspect) / 2,
+      (frustumSize * aspect) / 2,
+      frustumSize / 2,
+      -frustumSize / 2,
+      -1000,
+      2000
+    );
+
+    let useOrtho = true;
+    let activeCamera = orthoCamera;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.VSMShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(activeCamera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+
+    // Iluminación limpia para lectura de volúmenes y colores
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xdbe3ec, 1.25);
+    hemiLight.position.set(0, 20, 0);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    dirLight.position.set(8, 14, 7);
+    dirLight.castShadow = false;
+    scene.add(dirLight);
+
+    const fillLight = new THREE.DirectionalLight(0xe2e8f0, 0.48);
+    fillLight.position.set(-10, 8, -8);
+    scene.add(fillLight);
+
+    // Luz dedicada exclusivamente a proyectar una sombra de contacto suave y difuminada en el suelo
+    const floorShadowLight = new THREE.DirectionalLight(0xffffff, 0.001);
+    floorShadowLight.position.set(1.2, 20, 1.0);
+    floorShadowLight.castShadow = true;
+    floorShadowLight.shadow.mapSize.set(512, 512);
+    floorShadowLight.shadow.radius = 5.5;
+    floorShadowLight.shadow.blurSamples = 18;
+    floorShadowLight.shadow.bias = -0.0005;
+    floorShadowLight.shadow.camera.near = 4;
+    floorShadowLight.shadow.camera.far = 36;
+    const initD = 7.5;
+    floorShadowLight.shadow.camera.left = -initD;
+    floorShadowLight.shadow.camera.right = initD;
+    floorShadowLight.shadow.camera.top = initD;
+    floorShadowLight.shadow.camera.bottom = -initD;
+    scene.add(floorShadowLight);
+    scene.add(floorShadowLight.target);
+
+    const floorGroup = new THREE.Group();
+    scene.add(floorGroup);
+
+    const shadowFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(40, 40),
+      new THREE.ShadowMaterial({ opacity: 0.35, color: 0x0f172a, depthWrite: false })
+    );
+    shadowFloor.rotation.x = -Math.PI / 2;
+    shadowFloor.position.y = -0.002;
+    shadowFloor.receiveShadow = true;
+    floorGroup.add(shadowFloor);
+
+    let floorGrid = new THREE.GridHelper(20, 20, 0xcbd5e1, 0xe2e8f0);
+    floorGrid.position.y = 0.0;
+    floorGroup.add(floorGrid);
+
+    const pieceGroup = new THREE.Group();
+    scene.add(pieceGroup);
+
+    const refGroup = new THREE.Group();
+    scene.add(refGroup);
+
+    let appConfig = {
+      title: EMBEDDED_CONFIG.title || 'Visor de Vistas 3D',
+      subtitle: EMBEDDED_CONFIG.subtitle || 'Tecnología y Dibujo Técnico · Isometría ↔ Vistas',
+      showPaintDock: EMBEDDED_CONFIG.showPaintDock !== false,
+      showRefToggle: EMBEDDED_CONFIG.showRefToggle !== false,
+      showExtraViews: !!EMBEDDED_CONFIG.showExtraViews,
+      enableHiddenEdges: !!EMBEDDED_CONFIG.enableHiddenEdges
+    };
+
+    let teacherMode = false;
+    let gridVisible = true;
+    let refVisible = true;
+    let hiddenEdgesVisible = false;
+    let paintPanelCollapsedByUser = false;
+
+    let selectedColor = BASE_COLOR_HEX;
+    let selectedColorName = 'Neutro (Base)';
+    let paintWithGrid = false;
+    let paintStyleLabel = 'Sin cuadrícula';
+    let activeIsoProfileSide = DEFAULT_ISO_PROFILE_SIDE;
+
+    let activePieceBox = new THREE.Box3();
+    let activePieceSpan = 4.0;
+    let activePieceGridStep = 1.0;
+
+    let deletedBuiltinIds = new Set();
+    let builtinOverrides = {};
+    let catalogPieces = [];
+    const shapeMeshes = [];
+
+    const uniformEdgeMat = new THREE.LineBasicMaterial({ color: 0x1e293b });
+    const hiddenEdgeMat = new THREE.LineDashedMaterial({
+      color: 0x334155,
+      dashSize: 0.18,
+      gapSize: 0.12,
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+      depthFunc: THREE.GreaterDepth
+    });
+    const faceGridLineMat = new THREE.LineBasicMaterial({
+      color: 0x1e293b,
+      transparent: true,
+      opacity: 0.72
+    });
+
+    function formatDimNumber(v) {
+      const rounded = Math.round(v * 100) / 100;
+      return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2).replace(/\.?0+$/, '');
+    }
+
+    function setProjectedShadowsEnabled(enabled) {
+      shadowFloor.visible = enabled;
+      floorShadowLight.castShadow = enabled;
+    }
+
+    function updateShadowVisibilityForView(viewName) {
+      setProjectedShadowsEnabled(viewName === 'iso');
+    }
+
+    controls.addEventListener('start', () => {
+      setProjectedShadowsEnabled(true);
+    });
+
+    function applyConfigToUi() {
+      document.title = `${appConfig.title} — Visor 3D`;
+      document.getElementById('brandTitle').textContent = appConfig.title;
+      document.getElementById('brandSub').textContent = appConfig.subtitle;
+
+      document.getElementById('cfgTitle').value = appConfig.title;
+      document.getElementById('cfgSubtitle').value = appConfig.subtitle;
+      document.getElementById('cfgShowPaintDock').checked = appConfig.showPaintDock;
+      document.getElementById('cfgShowRefToggle').checked = appConfig.showRefToggle;
+      document.getElementById('cfgShowExtraViews').checked = appConfig.showExtraViews;
+      document.getElementById('cfgEnableHiddenEdges').checked = appConfig.enableHiddenEdges;
+
+      document.querySelectorAll('.extra-view-btn').forEach((btn) => {
+        btn.style.display = appConfig.showExtraViews ? 'inline-flex' : 'none';
+      });
+      if (!appConfig.showExtraViews && (currentView === 'posterior' || currentView === 'planta_inf')) {
+        applyView('iso');
+      }
+
+      const btnRef = document.getElementById('btnRefToggle');
+      btnRef.style.display = appConfig.showRefToggle ? 'inline-flex' : 'none';
+      refGroup.visible = appConfig.showRefToggle && refVisible;
+
+      const btnHidden = document.getElementById('btnHiddenEdges');
+      btnHidden.style.display = appConfig.enableHiddenEdges ? 'inline-flex' : 'none';
+      if (!appConfig.enableHiddenEdges) {
+        hiddenEdgesVisible = false;
+        btnHidden.textContent = 'Ocultas: OFF';
+        btnHidden.classList.remove('active');
+        updateHiddenEdgesVisibility();
+      }
+
+      const btnReset = document.getElementById('btnResetColors');
+      const dock = document.getElementById('paintDock');
+      const reopenChip = document.getElementById('btnShowPaintPanel');
+      const hint = document.getElementById('hintLabel');
+
+      btnReset.style.display = appConfig.showPaintDock ? 'inline-flex' : 'none';
+      if (!appConfig.showPaintDock) {
+        dock.classList.add('is-hidden');
+        reopenChip.classList.remove('visible');
+        hint.textContent = 'Arrastra para orbitar · Rueda para zoom';
+      } else {
+        dock.classList.toggle('is-hidden', paintPanelCollapsedByUser);
+        reopenChip.classList.toggle('visible', paintPanelCollapsedByUser);
+        hint.textContent = 'Clic en una cara para colorear · Arrastra para orbitar';
+      }
+    }
+
+    function setTopPanelVisible(visible) {
+      const toolbar = document.getElementById('topToolbar');
+      const showBtn = document.getElementById('btnShowTopPanel');
+      const profePanel = document.getElementById('profePanel');
+      toolbar.classList.toggle('is-hidden', !visible);
+      showBtn.style.display = visible ? 'none' : 'inline-flex';
+      profePanel.classList.toggle('is-hidden', !(visible && teacherMode));
+    }
+
+    function setPaintPanelVisible(visible) {
+      paintPanelCollapsedByUser = !visible;
+      if (!appConfig.showPaintDock) return;
+      document.getElementById('paintDock').classList.toggle('is-hidden', !visible);
+      document.getElementById('btnShowPaintPanel').classList.toggle('visible', !visible);
+    }
+
+    function setTeacherMode(enabled) {
+      teacherMode = enabled;
+      const btn = document.getElementById('btnTeacherMode');
+      const panel = document.getElementById('profePanel');
+      const toolbarVisible = !document.getElementById('topToolbar').classList.contains('is-hidden');
+      btn.classList.toggle('active', enabled);
+      btn.textContent = enabled ? '🔓 Modo Profe' : '🔒 Modo Profe';
+      panel.classList.toggle('is-hidden', !(enabled && toolbarVisible));
+    }
+
+    function updatePaintSummary() {
+      document.getElementById('activePaintSummary').textContent = `${selectedColorName} · ${paintStyleLabel}`;
+    }
+
+    function addEdgesAndHidden(mesh, geometry, thresholdAngle = 25) {
+      const edgeGeo = new THREE.EdgesGeometry(geometry, thresholdAngle);
+      const visibleEdges = new THREE.LineSegments(edgeGeo, uniformEdgeMat);
+      visibleEdges.renderOrder = 1;
+      mesh.add(visibleEdges);
+
+      const hiddenEdges = new THREE.LineSegments(edgeGeo, hiddenEdgeMat);
+      hiddenEdges.computeLineDistances();
+      hiddenEdges.renderOrder = 2;
+      hiddenEdges.visible = hiddenEdgesVisible && appConfig.enableHiddenEdges;
+      mesh.add(hiddenEdges);
+      mesh.userData.hiddenEdges = hiddenEdges;
+      return mesh;
+    }
+
+    function addRefEdges(mesh, geometry, thresholdAngle = 25) {
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(geometry, thresholdAngle),
+        uniformEdgeMat
+      );
+      mesh.add(edges);
+      return mesh;
+    }
+
+    function updateHiddenEdgesVisibility() {
+      const show = hiddenEdgesVisible && appConfig.enableHiddenEdges;
+      shapeMeshes.forEach((m) => {
+        if (m.userData?.hiddenEdges) {
+          m.userData.hiddenEdges.visible = show;
+        }
+      });
+    }
+
+    function normalizeForMerge(rawGeo) {
+      const g = rawGeo.index ? rawGeo.toNonIndexed() : rawGeo.clone();
+      if (!g.getAttribute('normal')) {
+        g.computeVertexNormals();
+      }
+      for (const key of Object.keys(g.attributes)) {
+        if (key !== 'position' && key !== 'normal') {
+          g.deleteAttribute(key);
+        }
+      }
+      return g;
+    }
+
+    function attachVertexColors(geo, hex = BASE_COLOR_HEX) {
+      const pos = geo.getAttribute('position');
+      const count = pos.count;
+      const col = new THREE.Color(hex);
+      const colors = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        colors[i * 3] = col.r;
+        colors[i * 3 + 1] = col.g;
+        colors[i * 3 + 2] = col.b;
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    }
+
+    function prepareMeshForFacePainting(rawMesh) {
+      const geo = normalizeForMerge(rawMesh.geometry);
+      geo.computeVertexNormals();
+      attachVertexColors(geo, BASE_COLOR_HEX);
+
+      const mat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.62,
+        metalness: 0.04,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1
+      });
+
+      const paintableMesh = new THREE.Mesh(geo, mat);
+      paintableMesh.position.copy(rawMesh.position);
+      paintableMesh.rotation.copy(rawMesh.rotation);
+      paintableMesh.scale.copy(rawMesh.scale);
+      paintableMesh.castShadow = true;
+      paintableMesh.receiveShadow = true;
+      paintableMesh.userData = {
+        isUnifiedSolid: true,
+        faceGridOverlays: new Map()
+      };
+
+      addEdgesAndHidden(paintableMesh, geo, 28);
+      return paintableMesh;
+    }
+
+    function buildGridLinesForPlane(geo, triIndices, normalVec, planeOffset) {
+      const pos = geo.getAttribute('position');
+      if (triIndices.length === 0) return null;
+
+      const step = activePieceGridStep > 0 ? activePieceGridStep : 1.0;
+      const refUp = Math.abs(normalVec.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+      const uAxis = new THREE.Vector3().crossVectors(refUp, normalVec).normalize();
+      const vAxis = new THREE.Vector3().crossVectors(normalVec, uAxis).normalize();
+      const anchor = normalVec.clone().multiplyScalar(planeOffset);
+
+      let minU = Infinity, maxU = -Infinity;
+      let minV = Infinity, maxV = -Infinity;
+
+      const tmp = new THREE.Vector3();
+      const rel = new THREE.Vector3();
+      const faceTris2D = [];
+
+      for (const t of triIndices) {
+        const tri2 = [];
+        for (let k = 0; k < 3; k++) {
+          tmp.fromBufferAttribute(pos, t * 3 + k);
+          rel.subVectors(tmp, anchor);
+          const u = rel.dot(uAxis);
+          const v = rel.dot(vAxis);
+          if (u < minU) minU = u;
+          if (u > maxU) maxU = u;
+          if (v < minV) minV = v;
+          if (v > maxV) maxV = v;
+          tri2.push({ x: u, y: v });
+        }
+        faceTris2D.push(tri2);
+      }
+
+      let originU = minU;
+      let originV = minV;
+      const isAxisAligned =
+        Math.abs(normalVec.x) > 0.99 ||
+        Math.abs(normalVec.y) > 0.99 ||
+        Math.abs(normalVec.z) > 0.99;
+
+      if (isAxisAligned && activePieceBox && !activePieceBox.isEmpty()) {
+        const bMin = activePieceBox.min;
+        const bMax = activePieceBox.max;
+        let pMinU = Infinity;
+        let pMinV = Infinity;
+        for (let ix = 0; ix < 2; ix++) {
+          for (let iy = 0; iy < 2; iy++) {
+            for (let iz = 0; iz < 2; iz++) {
+              tmp.set(ix ? bMax.x : bMin.x, iy ? bMax.y : bMin.y, iz ? bMax.z : bMin.z);
+              rel.subVectors(tmp, anchor);
+              pMinU = Math.min(pMinU, rel.dot(uAxis));
+              pMinV = Math.min(pMinV, rel.dot(vAxis));
+            }
+          }
+        }
+        originU = pMinU;
+        originV = pMinV;
+      }
+
+      const eps = step * 1e-3;
+      const spanFace = Math.max(maxU - minU, maxV - minV, step);
+      const stepSub = Math.max(step / 8, Math.min(step / 4, spanFace / 16));
+      const normalLift = Math.max(0.002, activePieceSpan * 0.001);
+      const linePoints = [];
+
+      const pointInTriangle2D = (pu, pv, a2, b2, c2) => {
+        const v0x = c2.x - a2.x, v0y = c2.y - a2.y;
+        const v1x = b2.x - a2.x, v1y = b2.y - a2.y;
+        const v2x = pu - a2.x, v2y = pv - a2.y;
+
+        const dot00 = v0x * v0x + v0y * v0y;
+        const dot01 = v0x * v1x + v0y * v1y;
+        const dot02 = v0x * v2x + v0y * v2y;
+        const dot11 = v1x * v1x + v1y * v1y;
+        const dot12 = v1x * v2x + v1y * v2y;
+
+        const denom = dot00 * dot11 - dot01 * dot01;
+        if (Math.abs(denom) < 1e-12) return false;
+        const invDenom = 1 / denom;
+        const u = (dot11 * dot02 - dot01 * dot12) * invDenom;
+        const v = (dot00 * dot12 - dot01 * dot02) * invDenom;
+        return u >= -1e-4 && v >= -1e-4 && u + v <= 1 + 1e-4;
+      };
+
+      const isPointInsideFace = (pu, pv) => {
+        for (const tri of faceTris2D) {
+          if (pointInTriangle2D(pu, pv, tri[0], tri[1], tri[2])) return true;
+        }
+        return false;
+      };
+
+      const to3D = (u, v) => {
+        return anchor
+          .clone()
+          .addScaledVector(uAxis, u)
+          .addScaledVector(vAxis, v)
+          .addScaledVector(normalVec, normalLift);
+      };
+
+      const minSegLen = step * 0.04;
+      const kStartU = Math.floor((minU + eps - originU) / step) + 1;
+      const kEndU = Math.ceil((maxU - eps - originU) / step) - 1;
+      if (kEndU - kStartU <= 200) {
+        for (let k = kStartU; k <= kEndU; k++) {
+          const uVal = originU + k * step;
+          let segStart = null;
+          for (let vVal = minV; vVal <= maxV + stepSub * 0.1; vVal += stepSub) {
+            const clampedV = Math.min(vVal, maxV);
+            const midV = Math.min(clampedV + stepSub * 0.5, maxV - 1e-5);
+            const inside = clampedV < maxV - 1e-5 && isPointInsideFace(uVal, midV);
+            if (inside && segStart === null) {
+              segStart = clampedV;
+            } else if (!inside && segStart !== null) {
+              if (clampedV - segStart > minSegLen) {
+                linePoints.push(to3D(uVal, segStart), to3D(uVal, clampedV));
+              }
+              segStart = null;
+            }
+          }
+          if (segStart !== null && maxV - segStart > minSegLen) {
+            linePoints.push(to3D(uVal, segStart), to3D(uVal, maxV));
+          }
+        }
+      }
+
+      const kStartV = Math.floor((minV + eps - originV) / step) + 1;
+      const kEndV = Math.ceil((maxV - eps - originV) / step) - 1;
+      if (kEndV - kStartV <= 200) {
+        for (let k = kStartV; k <= kEndV; k++) {
+          const vVal = originV + k * step;
+          let segStart = null;
+          for (let uVal = minU; uVal <= maxU + stepSub * 0.1; uVal += stepSub) {
+            const clampedU = Math.min(uVal, maxU);
+            const midU = Math.min(clampedU + stepSub * 0.5, maxU - 1e-5);
+            const inside = clampedU < maxU - 1e-5 && isPointInsideFace(midU, vVal);
+            if (inside && segStart === null) {
+              segStart = clampedU;
+            } else if (!inside && segStart !== null) {
+              if (clampedU - segStart > minSegLen) {
+                linePoints.push(to3D(segStart, vVal), to3D(clampedU, vVal));
+              }
+              segStart = null;
+            }
+          }
+          if (segStart !== null && maxU - segStart > minSegLen) {
+            linePoints.push(to3D(segStart, vVal), to3D(maxU, vVal));
+          }
+        }
+      }
+
+      if (linePoints.length === 0) return null;
+      const lineGeo = new THREE.BufferGeometry().setFromPoints(linePoints);
+      return new THREE.LineSegments(lineGeo, faceGridLineMat);
+    }
+
+    function buildBuiltinGroup(builtinKey) {
+      const boxes =
+        builtinKey === 'p1'
+          ? [
+              { x: 0, y: 0, z: 0, w: 2, h: 4, d: 2 },
+              { x: 2, y: 0, z: 0, w: 2, h: 4, d: 4 }
+            ]
+          : [
+              { x: 0, y: 0, z: 3, w: 4, h: 1, d: 1 },
+              { x: 0, y: 0, z: 2, w: 4, h: 2, d: 1 },
+              { x: 0, y: 0, z: 1, w: 4, h: 3, d: 1 },
+              { x: 0, y: 0, z: 0, w: 4, h: 4, d: 1 }
+            ];
+
+      const parts = boxes.map(({ x, y, z, w, h, d }) => {
+        const b = new THREE.BoxGeometry(w, h, d);
+        b.translate(x + w / 2, y + h / 2, z + d / 2);
+        return normalizeForMerge(b);
+      });
+
+      const merged = mergeGeometries(parts, false);
+      const group = new THREE.Group();
+      group.add(new THREE.Mesh(merged));
+      return group;
+    }
+
+    function placeObjectAtFixedPosition(loadedScene, pieceConfig) {
+      loadedScene.updateMatrixWorld(true);
+      const rawBox = new THREE.Box3().setFromObject(loadedScene);
+
+      if (!rawBox.isEmpty()) {
+        const rawSize = rawBox.getSize(new THREE.Vector3());
+        const maxDim = Math.max(rawSize.x, rawSize.y, rawSize.z, 0.0001);
+
+        let normScale = 1.0;
+        if (pieceConfig.scaleMode !== 'native') {
+          const target = Math.max(0.1, Number(pieceConfig.targetSpan) || 4.0);
+          normScale = target / maxDim;
+        }
+
+        loadedScene.scale.multiplyScalar(normScale);
+        loadedScene.updateMatrixWorld(true);
+
+        const scaledBox = new THREE.Box3().setFromObject(loadedScene);
+        const scaledCenter = scaledBox.getCenter(new THREE.Vector3());
+
+        loadedScene.position.x += -scaledCenter.x;
+        loadedScene.position.z += -scaledCenter.z;
+        loadedScene.position.y += -scaledBox.min.y;
+      }
+
+      loadedScene.updateMatrixWorld(true);
+      const convertedMeshes = [];
+      loadedScene.traverse((obj) => {
+        if (obj.isMesh && obj.geometry) {
+          const worldGeo = obj.geometry.clone().applyMatrix4(obj.matrixWorld);
+          const tempMesh = new THREE.Mesh(worldGeo);
+          const paintable = prepareMeshForFacePainting(tempMesh);
+          convertedMeshes.push(paintable);
+        }
+      });
+
+      convertedMeshes.forEach((m) => {
+        pieceGroup.add(m);
+        shapeMeshes.push(m);
+      });
+    }
+
+    function updateEnvironmentForPiece(box, pieceConfig) {
+      activePieceBox = box.clone();
+      if (box.isEmpty()) {
+        activePieceSpan = 4.0;
+        activePieceGridStep = pieceConfig?.gridStep > 0 ? pieceConfig.gridStep : 1.0;
+        document.getElementById('dimLabel').textContent = 'Sin pieza';
+        return;
+      }
+
+      const size = box.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z, 0.2);
+      activePieceSpan = maxDim;
+      activePieceGridStep = pieceConfig?.gridStep > 0 ? pieceConfig.gridStep : 1.0;
+
+      document.getElementById('dimLabel').textContent =
+        `${formatDimNumber(size.x)} × ${formatDimNumber(size.y)} × ${formatDimNumber(size.z)}`;
+
+      hiddenEdgeMat.dashSize = Math.max(0.04, maxDim * 0.045);
+      hiddenEdgeMat.gapSize = Math.max(0.03, maxDim * 0.03);
+      hiddenEdgeMat.needsUpdate = true;
+
+      let floorStep = activePieceGridStep;
+      const desiredHalfExtent = Math.max(maxDim * 2.2, 8);
+      while ((desiredHalfExtent * 2) / floorStep > 64) {
+        floorStep *= 2;
+      }
+      const halfDivs = Math.max(8, Math.ceil(desiredHalfExtent / floorStep));
+      const gridTotalSize = halfDivs * 2 * floorStep;
+
+      floorGroup.remove(floorGrid);
+      floorGrid.geometry.dispose();
+      floorGrid = new THREE.GridHelper(gridTotalSize, halfDivs * 2, 0xcbd5e1, 0xe2e8f0);
+      floorGrid.position.y = 0.0;
+      floorGrid.visible = gridVisible;
+      floorGroup.add(floorGrid);
+
+      shadowFloor.geometry.dispose();
+      shadowFloor.geometry = new THREE.PlaneGeometry(gridTotalSize * 2, gridTotalSize * 2);
+
+      // Luz de sombra de contacto ajustada de forma compacta alrededor de la pieza y la referencia
+      const shadowExtent = Math.max(maxDim * 2.5, 6.0);
+      dirLight.position.set(maxDim * 2.0, maxDim * 3.5, maxDim * 1.75);
+      floorShadowLight.position.set(maxDim * 0.75, maxDim * 4.2, maxDim * 0.95);
+      floorShadowLight.target.position.set(0, 0, maxDim * 0.45);
+      floorShadowLight.target.updateMatrixWorld();
+
+      floorShadowLight.shadow.camera.left = -shadowExtent;
+      floorShadowLight.shadow.camera.right = shadowExtent;
+      floorShadowLight.shadow.camera.top = shadowExtent;
+      floorShadowLight.shadow.camera.bottom = -shadowExtent;
+      floorShadowLight.shadow.camera.near = Math.max(0.2, maxDim * 1.0);
+      floorShadowLight.shadow.camera.far = Math.max(20, maxDim * 9.0);
+      floorShadowLight.shadow.camera.updateProjectionMatrix();
+    }
+
+    function base64ToArrayBuffer(base64) {
+      const binaryStr = atob(base64);
+      const len = binaryStr.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = binaryStr.charCodeAt(i);
+      }
+      return bytes.buffer;
+    }
+
+    function arrayBufferToBase64(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        const slice = bytes.subarray(i, i + chunkSize);
+        binary += String.fromCharCode.apply(null, slice);
+      }
+      return btoa(binary);
+    }
+
+    const gltfLoader = new GLTFLoader();
+
+    function normalizeImportedPiece(item, idx) {
+      const cleanName = (item.name || item.code || `P${idx + 1}`)
+        .replace(/\s*\(Perfil\s+(IZQ|DER|izquierdo|derecho)\)\s*$/i, '')
+        .trim();
+      return {
+        id: item.id || `glb_p${idx + 1}_${idx}`,
+        name: cleanName || `P${idx + 1}`,
+        kind: 'glb',
+        glbBase64: item.glbBase64,
+        isoProfile: item.isoProfile === 'left' ? 'left' : 'right',
+        scaleMode: item.scaleMode === 'native' ? 'native' : 'maxSpan',
+        targetSpan: Number(item.targetSpan) > 0 ? Number(item.targetSpan) : 4,
+        gridStep: Number(item.gridStep) > 0 ? Number(item.gridStep) : 1
+      };
+    }
+
+    function rebuildCatalog(importedList) {
+      const defaults = [
+        {
+          id: 'builtin_esc_l',
+          name: 'Base A',
+          kind: 'builtin',
+          builtinKey: 'p1',
+          isoProfile: DEFAULT_ISO_PROFILE_SIDE,
+          scaleMode: 'maxSpan',
+          targetSpan: 4,
+          gridStep: 1
+        },
+        {
+          id: 'builtin_esc_step',
+          name: 'Base B',
+          kind: 'builtin',
+          builtinKey: 'p2',
+          isoProfile: DEFAULT_ISO_PROFILE_SIDE,
+          scaleMode: 'maxSpan',
+          targetSpan: 4,
+          gridStep: 1
+        }
+      ];
+
+      const activeBases = defaults
+        .filter((b) => !deletedBuiltinIds.has(b.id))
+        .map((b) => {
+          const ov = builtinOverrides[b.id];
+          return ov ? { ...b, ...ov, id: b.id, kind: 'builtin', builtinKey: b.builtinKey } : b;
+        });
+
+      catalogPieces = [...activeBases, ...importedList];
+
+      const selectEl = document.getElementById('pieceSelect');
+      const previousId = selectEl.value;
+      selectEl.innerHTML = '';
+
+      catalogPieces.forEach((p) => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.name;
+        selectEl.appendChild(opt);
+      });
+
+      if (previousId && catalogPieces.some((p) => p.id === previousId)) {
+        selectEl.value = previousId;
+      }
+
+      updateManageButtonsState();
+    }
+
+    function updateManageButtonsState() {
+      const hasAny = catalogPieces.length > 0;
+      document.getElementById('btnEditPiece').disabled = !hasAny;
+      document.getElementById('btnDeletePiece').disabled = !hasAny;
+    }
+
+    function getNextCorrelativeName() {
+      const existingNames = new Set(catalogPieces.map((p) => p.name.trim().toUpperCase()));
+      let n = 1;
+      while (existingNames.has(`P${n}`)) n++;
+      return `P${n}`;
+    }
+
+    async function loadSavedState() {
+      let imported = Array.isArray(EMBEDDED_PIECES) ? EMBEDDED_PIECES.slice() : [];
+      let deletedBuiltins = Array.isArray(EMBEDDED_DELETED_BUILTINS) ? EMBEDDED_DELETED_BUILTINS.slice() : [];
+      let overrides = EMBEDDED_BUILTIN_OVERRIDES && typeof EMBEDDED_BUILTIN_OVERRIDES === 'object'
+        ? { ...EMBEDDED_BUILTIN_OVERRIDES }
+        : {};
+
+      const dbState = await readStateFromDb();
+      if (dbState) {
+        if (Array.isArray(dbState.imported)) imported = dbState.imported;
+        if (Array.isArray(dbState.deletedBuiltins)) deletedBuiltins = dbState.deletedBuiltins;
+        if (dbState.builtinOverrides && typeof dbState.builtinOverrides === 'object') {
+          overrides = { ...dbState.builtinOverrides };
+        }
+        if (dbState.config && typeof dbState.config === 'object') {
+          appConfig = { ...appConfig, ...dbState.config };
+        }
+      }
+
+      deletedBuiltinIds = new Set(deletedBuiltins);
+      builtinOverrides = overrides;
+      return imported.map(normalizeImportedPiece);
+    }
+
+    function getSerializableState() {
+      const importedOnly = catalogPieces
+        .filter((p) => p.kind === 'glb')
+        .map(({ id, name, kind, glbBase64, isoProfile, scaleMode, targetSpan, gridStep }) => ({
+          id, name, kind, glbBase64, isoProfile, scaleMode, targetSpan, gridStep
+        }));
+      return {
+        imported: importedOnly,
+        deletedBuiltins: Array.from(deletedBuiltinIds),
+        builtinOverrides,
+        config: { ...appConfig }
+      };
+    }
+
+    function saveStateToStorage() {
+      writeStateToDb(getSerializableState());
+    }
+
+    function activatePieceById(pieceId) {
+      clearPiece();
+
+      if (catalogPieces.length === 0) {
+        document.getElementById('pieceSelect').value = '';
+        updateManageButtonsState();
+        updateEnvironmentForPiece(new THREE.Box3(), null);
+        buildReference(0, 0, 4);
+        applyView('iso');
+        return;
+      }
+
+      const piece = catalogPieces.find((p) => p.id === pieceId) || catalogPieces[0];
+      document.getElementById('pieceSelect').value = piece.id;
+      updateManageButtonsState();
+      activeIsoProfileSide = piece.isoProfile || DEFAULT_ISO_PROFILE_SIDE;
+
+      if (piece.kind === 'builtin') {
+        const tempGroup = buildBuiltinGroup(piece.builtinKey);
+        placeObjectAtFixedPosition(tempGroup, piece);
+        const box = new THREE.Box3().setFromObject(pieceGroup);
+        updateEnvironmentForPiece(box, piece);
+        const center = box.getCenter(new THREE.Vector3());
+        buildReference(center.x, box.max.z, activePieceSpan);
+        applyView('iso');
+      } else if (piece.kind === 'glb' && piece.glbBase64) {
+        const buffer = base64ToArrayBuffer(piece.glbBase64);
+        gltfLoader.parse(
+          buffer,
+          '',
+          (gltf) => {
+            placeObjectAtFixedPosition(gltf.scene, piece);
+            const box = new THREE.Box3().setFromObject(pieceGroup);
+            updateEnvironmentForPiece(box, piece);
+            const center = box.getCenter(new THREE.Vector3());
+            buildReference(center.x, box.max.z, activePieceSpan);
+            applyView('iso');
+          },
+          (err) => {
+            console.error('Error cargando GLB:', err);
+            showToast('No se pudo leer el archivo 3D de esta pieza.');
+          }
+        );
+      }
+    }
+
+    function getConnectedFaceInfo(mesh, startFaceIndex) {
+      const geo = mesh.geometry;
+      const pos = geo.getAttribute('position');
+      const norm = geo.getAttribute('normal');
+      if (!pos || !norm) return null;
+
+      const triCount = Math.floor(pos.count / 3);
+      if (startFaceIndex < 0 || startFaceIndex >= triCount) return null;
+
+      const n0 = new THREE.Vector3().fromBufferAttribute(norm, startFaceIndex * 3).normalize();
+      const v0a = new THREE.Vector3().fromBufferAttribute(pos, startFaceIndex * 3);
+      const planeOffset0 = n0.dot(v0a);
+
+      const planeEps = Math.max(1e-5, activePieceSpan * 1e-4);
+      const vertEpsSq = Math.max(1e-9, Math.pow(activePieceSpan * 1e-4, 2));
+
+      const triCache = new Map();
+      const getTriData = (t) => {
+        if (triCache.has(t)) return triCache.get(t);
+        const i0 = t * 3;
+        const a = new THREE.Vector3().fromBufferAttribute(pos, i0);
+        const b = new THREE.Vector3().fromBufferAttribute(pos, i0 + 1);
+        const c = new THREE.Vector3().fromBufferAttribute(pos, i0 + 2);
+        const n = new THREE.Vector3().fromBufferAttribute(norm, i0).normalize();
+        const dPlane = n.dot(a);
+        const data = { a, b, c, n, dPlane };
+        triCache.set(t, data);
+        return data;
+      };
+
+      const samePlane = (t) => {
+        const td = getTriData(t);
+        return td.n.dot(n0) > 0.998 && Math.abs(td.dPlane - planeOffset0) < planeEps;
+      };
+
+      const sharesEdge = (tA, tB) => {
+        const dA = getTriData(tA);
+        const dB = getTriData(tB);
+        const ptsA = [dA.a, dA.b, dA.c];
+        const ptsB = [dB.a, dB.b, dB.c];
+        let shared = 0;
+        for (const pa of ptsA) {
+          for (const pb of ptsB) {
+            if (pa.distanceToSquared(pb) < vertEpsSq) {
+              shared++;
+              break;
+            }
+          }
+        }
+        return shared >= 2;
+      };
+
+      const candidateTris = [];
+      for (let t = 0; t < triCount; t++) {
+        if (samePlane(t)) candidateTris.push(t);
+      }
+
+      const visited = new Set([startFaceIndex]);
+      const queue = [startFaceIndex];
+
+      while (queue.length > 0) {
+        const curr = queue.shift();
+        for (const cand of candidateTris) {
+          if (!visited.has(cand) && sharesEdge(curr, cand)) {
+            visited.add(cand);
+            queue.push(cand);
+          }
+        }
+      }
+
+      const faceKey = `${n0.x.toFixed(2)}_${n0.y.toFixed(2)}_${n0.z.toFixed(2)}_${planeOffset0.toFixed(3)}`;
+      return {
+        triIndices: Array.from(visited),
+        normal: n0,
+        planeOffset: planeOffset0,
+        faceKey
+      };
+    }
+
+    function setFaceGridOverlay(mesh, faceInfo, enableGrid) {
+      const overlaysMap = mesh.userData.faceGridOverlays;
+      if (!overlaysMap) return;
+
+      const existing = overlaysMap.get(faceInfo.faceKey);
+      if (existing) {
+        mesh.remove(existing);
+        existing.geometry.dispose();
+        overlaysMap.delete(faceInfo.faceKey);
+      }
+
+      if (enableGrid) {
+        const gridLines = buildGridLinesForPlane(
+          mesh.geometry,
+          faceInfo.triIndices,
+          faceInfo.normal,
+          faceInfo.planeOffset
+        );
+        if (gridLines) {
+          mesh.add(gridLines);
+          overlaysMap.set(faceInfo.faceKey, gridLines);
+        }
+      }
+    }
+
+    function applyFaceAction(mesh, startFaceIndex) {
+      const faceInfo = getConnectedFaceInfo(mesh, startFaceIndex);
+      if (!faceInfo) return;
+
+      const colAttr = mesh.geometry?.getAttribute('color');
+      if (colAttr) {
+        const colorObj = new THREE.Color(selectedColor);
+        for (const t of faceInfo.triIndices) {
+          for (let k = 0; k < 3; k++) {
+            const idx = t * 3 + k;
+            colAttr.setXYZ(idx, colorObj.r, colorObj.g, colorObj.b);
+          }
+        }
+        colAttr.needsUpdate = true;
+      }
+
+      setFaceGridOverlay(mesh, faceInfo, paintWithGrid);
+    }
+
+    function resetAllFaceColors() {
+      const c = new THREE.Color(BASE_COLOR_HEX);
+      shapeMeshes.forEach((mesh) => {
+        const colAttr = mesh.geometry?.getAttribute('color');
+        if (colAttr) {
+          for (let i = 0; i < colAttr.count; i++) {
+            colAttr.setXYZ(i, c.r, c.g, c.b);
+          }
+          colAttr.needsUpdate = true;
+        }
+        if (mesh.userData?.faceGridOverlays) {
+          mesh.userData.faceGridOverlays.forEach((lineObj) => {
+            mesh.remove(lineObj);
+            lineObj.geometry.dispose();
+          });
+          mesh.userData.faceGridOverlays.clear();
+        }
+      });
+    }
+
+    function buildDummyHead(mat, jointMat) {
+      const headGroup = new THREE.Group();
+
+      const neckGeo = new THREE.CylinderGeometry(0.062, 0.072, 0.11, 14);
+      const neck = new THREE.Mesh(neckGeo, jointMat);
+      neck.position.set(0, 0.055, 0.025);
+      neck.castShadow = true;
+      addRefEdges(neck, neckGeo, 35);
+      headGroup.add(neck);
+
+      const profile = new THREE.Shape();
+      profile.moveTo(-0.13, -0.14);
+      profile.lineTo(0.02, -0.14);
+      profile.lineTo(0.02, -0.05);
+      profile.lineTo(0.13, -0.05);
+      profile.lineTo(0.13, 0.13);
+      profile.lineTo(-0.13, 0.13);
+      profile.closePath();
+
+      const headGeo = new THREE.ExtrudeGeometry(profile, {
+        depth: 0.23,
+        bevelEnabled: true,
+        bevelThickness: 0.015,
+        bevelSize: 0.012,
+        bevelSegments: 2
+      });
+      headGeo.translate(0, 0, -0.115);
+      headGeo.rotateY(-Math.PI / 2);
+
+      const skull = new THREE.Mesh(headGeo, mat);
+      skull.position.set(0, 0.23, 0);
+      skull.castShadow = true;
+      skull.receiveShadow = false;
+      addRefEdges(skull, headGeo, 25);
+      headGroup.add(skull);
+
+      return headGroup;
+    }
+
+    function createBodyPart(geo, mat, px, py, pz, rx = 0, ry = 0, rz = 0, threshold = 25) {
+      const part = new THREE.Mesh(geo, mat);
+      part.position.set(px, py, pz);
+      part.rotation.set(rx, ry, rz);
+      part.castShadow = true;
+      part.receiveShadow = false;
+      addRefEdges(part, geo, threshold);
+      return part;
+    }
+
+    function buildReference(centerX, maxZ, span = 4) {
+      refGroup.clear();
+
+      const refScale = span >= 1.5 && span <= 10 ? 1.5 : (span / 4) * 1.5;
+
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.52 });
+      const jointMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.55 });
+      const arrowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.48 });
+
+      const dummy = new THREE.Group();
+      dummy.userData = { isReference: true };
+
+      const legL = createBodyPart(new THREE.BoxGeometry(0.15, 0.58, 0.17), bodyMat, -0.105, 0.34, 0);
+      const legR = createBodyPart(new THREE.BoxGeometry(0.15, 0.58, 0.17), bodyMat, 0.105, 0.34, 0);
+      const footL = createBodyPart(new THREE.BoxGeometry(0.16, 0.09, 0.26), bodyMat, -0.105, 0.045, -0.04);
+      const footR = createBodyPart(new THREE.BoxGeometry(0.16, 0.09, 0.26), bodyMat, 0.105, 0.045, -0.04);
+      const pelvis = createBodyPart(new THREE.BoxGeometry(0.36, 0.14, 0.21), jointMat, 0, 0.68, 0);
+      const torso = createBodyPart(new THREE.BoxGeometry(0.42, 0.52, 0.23), bodyMat, 0, 1.01, 0);
+      const armL = createBodyPart(new THREE.BoxGeometry(0.13, 0.50, 0.15), bodyMat, -0.285, 1.01, 0);
+      const armR = createBodyPart(new THREE.BoxGeometry(0.13, 0.50, 0.15), bodyMat, 0.285, 1.01, 0);
+
+      const head = buildDummyHead(bodyMat, jointMat);
+      head.position.set(0, 1.27, 0);
+
+      dummy.add(legL, legR, footL, footR, pelvis, torso, armL, armR, head);
+      dummy.scale.setScalar(refScale);
+
+      const gapBack = Math.max(span * 0.85, 1.8) + 1.55 * refScale;
+      const dummyZ = maxZ + gapBack;
+      dummy.position.set(centerX, 0, dummyZ);
+      refGroup.add(dummy);
+
+      const arrowShape = new THREE.Shape();
+      arrowShape.moveTo(0, 0.72);
+      arrowShape.lineTo(0.42, 0.16);
+      arrowShape.lineTo(0.17, 0.16);
+      arrowShape.lineTo(0.17, -0.62);
+      arrowShape.lineTo(-0.17, -0.62);
+      arrowShape.lineTo(-0.17, 0.16);
+      arrowShape.lineTo(-0.42, 0.16);
+      arrowShape.closePath();
+
+      const arrowGeo = new THREE.ExtrudeGeometry(arrowShape, {
+        depth: 0.06,
+        bevelEnabled: true,
+        bevelThickness: 0.012,
+        bevelSize: 0.012,
+        bevelSegments: 2
+      });
+      arrowGeo.rotateX(-Math.PI / 2);
+
+      const arrowMesh = new THREE.Mesh(arrowGeo, arrowMat);
+      arrowMesh.scale.setScalar(refScale);
+      arrowMesh.position.set(centerX, 0.015 * refScale, dummyZ - 1.05 * refScale);
+      arrowMesh.castShadow = true;
+      arrowMesh.receiveShadow = false;
+      arrowMesh.userData = { isReference: true };
+      addRefEdges(arrowMesh, arrowGeo, 30);
+
+      refGroup.add(arrowMesh);
+      refGroup.visible = appConfig.showRefToggle && refVisible;
+    }
+
+    let currentView = 'iso';
+
+    function clearPiece() {
+      while (pieceGroup.children.length > 0) {
+        const child = pieceGroup.children[0];
+        pieceGroup.remove(child);
+      }
+      shapeMeshes.length = 0;
+    }
+
+    function getTargetCenter() {
+      const box = new THREE.Box3().setFromObject(pieceGroup);
+      if (box.isEmpty()) return new THREE.Vector3(0, 1.5, 0);
+      return box.getCenter(new THREE.Vector3());
+    }
+
+    function getBoundingSpan() {
+      const box = new THREE.Box3().setFromObject(pieceGroup);
+      if (box.isEmpty()) return 4;
+      const size = box.getSize(new THREE.Vector3());
+      return Math.max(size.x, size.y, size.z, 0.5);
+    }
+
+    function applyView(viewName) {
+      currentView = viewName;
+      updateShadowVisibilityForView(viewName);
+
+      const center = getTargetCenter();
+      const span = getBoundingSpan();
+      const dist = span * 2.5;
+
+      const names = {
+        iso: 'Isometría',
+        alzado: 'Alzado',
+        planta: 'Planta',
+        perfil_izq: 'Perfil IZQ.',
+        perfil_der: 'Perfil DER.',
+        posterior: 'Posterior',
+        planta_inf: 'Planta inf.'
+      };
+      document.getElementById('viewLabel').textContent = `Vista: ${names[viewName] || viewName}`;
+
+      document.querySelectorAll('button[data-view]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.view === viewName);
+      });
+
+      const pos = new THREE.Vector3();
+      if (viewName === 'iso') {
+        const sideSign = activeIsoProfileSide === 'left' ? -1 : 1;
+        pos.set(center.x + sideSign * dist * 0.72, center.y + dist * 0.65, center.z + dist * 0.72);
+      } else if (viewName === 'alzado') {
+        pos.set(center.x, center.y, center.z + dist);
+      } else if (viewName === 'posterior') {
+        pos.set(center.x, center.y, center.z - dist);
+      } else if (viewName === 'planta') {
+        pos.set(center.x, center.y + dist, center.z + 0.0001);
+      } else if (viewName === 'planta_inf') {
+        pos.set(center.x, center.y - dist, center.z + 0.0001);
+      } else if (viewName === 'perfil_izq') {
+        pos.set(center.x - dist, center.y, center.z);
+      } else if (viewName === 'perfil_der') {
+        pos.set(center.x + dist, center.y, center.z);
+      }
+
+      controls.target.copy(center);
+      activeCamera.position.copy(pos);
+      activeCamera.lookAt(center);
+
+      if (activeCamera.isOrthographicCamera) {
+        const aspectNow = Math.max(container.clientWidth, 1) / Math.max(container.clientHeight, 1);
+        const desiredHalf = Math.max(span * 0.9, 1.35);
+        orthoCamera.left = -desiredHalf * Math.max(1, aspectNow);
+        orthoCamera.right = desiredHalf * Math.max(1, aspectNow);
+        orthoCamera.top = desiredHalf / Math.min(1, aspectNow);
+        orthoCamera.bottom = -desiredHalf / Math.min(1, aspectNow);
+        orthoCamera.zoom = 1;
+        orthoCamera.updateProjectionMatrix();
+      }
+
+      controls.update();
+    }
+
+    function setProjectionMode(ortho) {
+      useOrtho = ortho;
+      const prevPos = activeCamera.position.clone();
+      const prevTarget = controls.target.clone();
+
+      activeCamera = useOrtho ? orthoCamera : perspCamera;
+      controls.object = activeCamera;
+
+      activeCamera.position.copy(prevPos);
+      controls.target.copy(prevTarget);
+      activeCamera.lookAt(prevTarget);
+
+      const btn = document.getElementById('btnProjMode');
+      const label = document.getElementById('projLabel');
+      if (useOrtho) {
+        btn.textContent = 'Modo: Ortogonal';
+        btn.classList.add('active');
+        label.textContent = 'Ortogonal';
+      } else {
+        btn.textContent = 'Modo: Perspectiva';
+        btn.classList.remove('active');
+        label.textContent = 'Perspectiva';
+      }
+
+      applyView(currentView);
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (!appConfig.showPaintDock) return;
+      const dx = e.clientX - pointerDownPos.x;
+      const dy = e.clientY - pointerDownPos.y;
+      if (Math.hypot(dx, dy) > 5) return;
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, activeCamera);
+      const hits = raycaster.intersectObjects(shapeMeshes, false);
+      if (hits.length === 0) return;
+
+      const hit = hits[0];
+      const mesh = hit.object;
+
+      if (mesh.userData?.isUnifiedSolid && typeof hit.faceIndex === 'number') {
+        applyFaceAction(mesh, hit.faceIndex);
+      } else if (mesh.material && !Array.isArray(mesh.material)) {
+        mesh.material.color.set(selectedColor);
+      }
+    });
+
+    document.getElementById('btnToggleTopPanel').addEventListener('click', () => setTopPanelVisible(false));
+    document.getElementById('btnShowTopPanel').addEventListener('click', () => setTopPanelVisible(true));
+    document.getElementById('btnTogglePaintPanel').addEventListener('click', () => setPaintPanelVisible(false));
+    document.getElementById('btnShowPaintPanel').addEventListener('click', () => setPaintPanelVisible(true));
+
+    document.getElementById('pieceSelect').addEventListener('change', (e) => {
+      activatePieceById(e.target.value);
+    });
+
+    document.querySelectorAll('button[data-view]').forEach((btn) => {
+      btn.addEventListener('click', () => applyView(btn.dataset.view));
+    });
+
+    document.getElementById('btnProjMode').addEventListener('click', () => {
+      setProjectionMode(!useOrtho);
+    });
+
+    document.getElementById('btnGridToggle').addEventListener('click', () => {
+      gridVisible = !gridVisible;
+      floorGrid.visible = gridVisible;
+      const btn = document.getElementById('btnGridToggle');
+      btn.textContent = `Suelo: ${gridVisible ? 'ON' : 'OFF'}`;
+      btn.classList.toggle('active', gridVisible);
+    });
+
+    document.getElementById('btnRefToggle').addEventListener('click', () => {
+      refVisible = !refVisible;
+      refGroup.visible = appConfig.showRefToggle && refVisible;
+      const btn = document.getElementById('btnRefToggle');
+      btn.textContent = `Referencia: ${refVisible ? 'ON' : 'OFF'}`;
+      btn.classList.toggle('active', refVisible);
+    });
+
+    document.getElementById('btnHiddenEdges').addEventListener('click', () => {
+      hiddenEdgesVisible = !hiddenEdgesVisible;
+      const btn = document.getElementById('btnHiddenEdges');
+      btn.textContent = `Ocultas: ${hiddenEdgesVisible ? 'ON' : 'OFF'}`;
+      btn.classList.toggle('active', hiddenEdgesVisible);
+      updateHiddenEdgesVisibility();
+    });
+
+    document.getElementById('btnResetColors').addEventListener('click', () => {
+      resetAllFaceColors();
+    });
+
+    document.querySelectorAll('.style-tile').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.style-tile').forEach((t) => t.classList.remove('selected'));
+        btn.classList.add('selected');
+        paintWithGrid = btn.dataset.grid === 'true';
+        paintStyleLabel = btn.dataset.label;
+        updatePaintSummary();
+      });
+    });
+
+    document.querySelectorAll('.swatch').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.swatch').forEach((s) => s.classList.remove('selected'));
+        btn.classList.add('selected');
+        selectedColor = btn.dataset.color;
+        selectedColorName = btn.dataset.name;
+        updatePaintSummary();
+      });
+    });
+
+    // Acceso Modo Profe y PIN
+    const pinModal = document.getElementById('pinModal');
+    const pinInput = document.getElementById('pinInput');
+    const pinError = document.getElementById('pinError');
+
+    document.getElementById('btnTeacherMode').addEventListener('click', () => {
+      if (teacherMode) {
+        setTeacherMode(false);
+        return;
+      }
+      pinInput.value = '';
+      pinError.classList.remove('visible');
+      pinModal.classList.add('open');
+      setTimeout(() => pinInput.focus(), 40);
+    });
+
+    document.getElementById('cancelPinBtn').addEventListener('click', () => {
+      pinModal.classList.remove('open');
+    });
+
+    function submitPin() {
+      const entered = pinInput.value.trim();
+      if (sha256Hex(entered) === PIN_SHA256) {
+        pinModal.classList.remove('open');
+        setTeacherMode(true);
+        showToast('Modo Profe activado');
+      } else {
+        pinError.classList.add('visible');
+        pinInput.select();
+      }
+    }
+
+    document.getElementById('confirmPinBtn').addEventListener('click', submitPin);
+    pinInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') submitPin();
+    });
+
+    document.getElementById('btnExitProfe').addEventListener('click', () => {
+      setTeacherMode(false);
+    });
+
+    document.getElementById('cfgTitle').addEventListener('input', (e) => {
+      appConfig.title = e.target.value.trim() || 'Visor de Vistas 3D';
+      document.title = `${appConfig.title} — Visor 3D`;
+      document.getElementById('brandTitle').textContent = appConfig.title;
+      saveStateToStorage();
+    });
+
+    document.getElementById('cfgSubtitle').addEventListener('input', (e) => {
+      appConfig.subtitle = e.target.value;
+      document.getElementById('brandSub').textContent = appConfig.subtitle;
+      saveStateToStorage();
+    });
+
+    document.getElementById('cfgShowPaintDock').addEventListener('change', (e) => {
+      appConfig.showPaintDock = e.target.checked;
+      applyConfigToUi();
+      saveStateToStorage();
+    });
+
+    document.getElementById('cfgShowRefToggle').addEventListener('change', (e) => {
+      appConfig.showRefToggle = e.target.checked;
+      applyConfigToUi();
+      saveStateToStorage();
+    });
+
+    document.getElementById('cfgShowExtraViews').addEventListener('change', (e) => {
+      appConfig.showExtraViews = e.target.checked;
+      applyConfigToUi();
+      saveStateToStorage();
+    });
+
+    document.getElementById('cfgEnableHiddenEdges').addEventListener('change', (e) => {
+      appConfig.enableHiddenEdges = e.target.checked;
+      applyConfigToUi();
+      saveStateToStorage();
+    });
+
+    // Extractor seguro de variables JSON desde un HTML anterior del visor
+    function extractJsonAssignment(htmlText, varName) {
+      const markerRegex = new RegExp(`(?:const|let|var)\\s+${varName}\\s*=\\s*`);
+      const match = markerRegex.exec(htmlText);
+      if (!match) return null;
+
+      let idx = match.index + match[0].length;
+      while (idx < htmlText.length && /\s/.test(htmlText[idx])) idx++;
+      const openChar = htmlText[idx];
+      if (openChar !== '[' && openChar !== '{') return null;
+
+      let depth = 0;
+      let inStr = false;
+      let esc = false;
+      const start = idx;
+
+      for (; idx < htmlText.length; idx++) {
+        const ch = htmlText[idx];
+        if (inStr) {
+          if (esc) {
+            esc = false;
+          } else if (ch === '\\') {
+            esc = true;
+          } else if (ch === '"') {
+            inStr = false;
+          }
+          continue;
+        }
+        if (ch === '"') {
+          inStr = true;
+        } else if (ch === '[' || ch === '{') {
+          depth++;
+        } else if (ch === ']' || ch === '}') {
+          depth--;
+          if (depth === 0) {
+            const rawJson = htmlText.slice(start, idx + 1);
+            try {
+              return JSON.parse(rawJson);
+            } catch {
+              return null;
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    document.getElementById('legacyHtmlInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const htmlText = typeof ev.target?.result === 'string' ? ev.target.result : '';
+        const parsedPieces = extractJsonAssignment(htmlText, 'EMBEDDED_PIECES');
+        const parsedDelBuiltins = extractJsonAssignment(htmlText, 'EMBEDDED_DELETED_BUILTINS');
+        const parsedOverrides = extractJsonAssignment(htmlText, 'EMBEDDED_BUILTIN_OVERRIDES');
+        const parsedConfig = extractJsonAssignment(htmlText, 'EMBEDDED_CONFIG');
+
+        if (!Array.isArray(parsedPieces)) {
+          showToast('No se encontraron piezas incrustadas en ese archivo HTML.');
+          e.target.value = '';
+          return;
+        }
+
+        const existingById = new Map(
+          catalogPieces.filter((p) => p.kind === 'glb').map((p) => [p.id, p])
+        );
+
+        let addedCount = 0;
+        parsedPieces.forEach((rawItem, idx) => {
+          const norm = normalizeImportedPiece(rawItem, idx);
+          if (!norm.glbBase64) return;
+          existingById.set(norm.id, norm);
+          addedCount++;
+        });
+
+        if (Array.isArray(parsedDelBuiltins)) {
+          parsedDelBuiltins.forEach((id) => deletedBuiltinIds.add(id));
+        }
+        if (parsedOverrides && typeof parsedOverrides === 'object') {
+          builtinOverrides = { ...builtinOverrides, ...parsedOverrides };
+        }
+        if (parsedConfig && typeof parsedConfig === 'object') {
+          appConfig = { ...appConfig, ...parsedConfig };
+          applyConfigToUi();
+        }
+
+        const mergedList = Array.from(existingById.values());
+        rebuildCatalog(mergedList);
+        saveStateToStorage();
+
+        if (catalogPieces.length > 0) {
+          const firstImported = mergedList[0]?.id || catalogPieces[0].id;
+          activatePieceById(firstImported);
+        }
+
+        e.target.value = '';
+        showToast(`¡${addedCount} piezas importadas desde tu HTML anterior!`);
+      };
+      reader.readAsText(file);
+    });
+
+    // Modal unificado Importar / Editar pieza
+    const pieceModal = document.getElementById('pieceModal');
+    const pieceModalTitle = document.getElementById('pieceModalTitle');
+    const pieceModalDesc = document.getElementById('pieceModalDesc');
+    const pieceNameInput = document.getElementById('pieceNameInput');
+    const pieceProfileSelect = document.getElementById('pieceProfileSelect');
+    const pieceScaleMode = document.getElementById('pieceScaleMode');
+    const pieceTargetSpanRow = document.getElementById('pieceTargetSpanRow');
+    const pieceTargetSpanInput = document.getElementById('pieceTargetSpanInput');
+    const pieceGridStepInput = document.getElementById('pieceGridStepInput');
+    const glbInput = document.getElementById('glbInput');
+
+    let pieceModalContext = { mode: 'import', buffer: null, editId: null };
+
+    function syncScaleModalVisibility() {
+      pieceTargetSpanRow.style.display = pieceScaleMode.value === 'maxSpan' ? 'flex' : 'none';
+      const valSpan = parseFloat(pieceTargetSpanInput.value);
+      document.querySelectorAll('#spanPresets .preset-chip').forEach((c) => {
+        c.classList.toggle('active', parseFloat(c.dataset.span) === valSpan);
+      });
+      const valStep = parseFloat(pieceGridStepInput.value);
+      document.querySelectorAll('#gridPresets .preset-chip').forEach((c) => {
+        c.classList.toggle('active', parseFloat(c.dataset.step) === valStep);
+      });
+    }
+
+    pieceScaleMode.addEventListener('change', syncScaleModalVisibility);
+    pieceTargetSpanInput.addEventListener('input', syncScaleModalVisibility);
+    pieceGridStepInput.addEventListener('input', syncScaleModalVisibility);
+
+    document.querySelectorAll('#spanPresets .preset-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        pieceScaleMode.value = 'maxSpan';
+        pieceTargetSpanInput.value = chip.dataset.span;
+        syncScaleModalVisibility();
+      });
+    });
+
+    document.querySelectorAll('#gridPresets .preset-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        pieceGridStepInput.value = chip.dataset.step;
+        syncScaleModalVisibility();
+      });
+    });
+
+    glbInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        pieceModalContext = { mode: 'import', buffer: ev.target.result, editId: null };
+        pieceModalTitle.textContent = 'Importar modelo 3D';
+        pieceModalDesc.textContent =
+          'Elige el tamaño de referencia (2×2×2, 3×3×3, 4×4×4, 6×6×6 o cualquier número) o conserva la escala exacta 1:1 del archivo.';
+        pieceNameInput.value = getNextCorrelativeName();
+        pieceProfileSelect.value = DEFAULT_ISO_PROFILE_SIDE;
+        pieceScaleMode.value = 'maxSpan';
+        pieceTargetSpanInput.value = '4';
+        pieceGridStepInput.value = '1';
+        syncScaleModalVisibility();
+        pieceModal.classList.add('open');
+        setTimeout(() => pieceNameInput.select(), 40);
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    document.getElementById('btnEditPiece').addEventListener('click', () => {
+      const currentId = document.getElementById('pieceSelect').value;
+      const piece = catalogPieces.find((p) => p.id === currentId);
+      if (!piece) return;
+
+      pieceModalContext = { mode: 'edit', buffer: null, editId: piece.id };
+      pieceModalTitle.textContent = `Editar "${piece.name}"`;
+      pieceModalDesc.textContent =
+        'Puedes cambiar el nombre, el perfil de isometría, la escala o el paso de cuadrícula sin volver a subir el archivo.';
+      pieceNameInput.value = piece.name;
+      pieceProfileSelect.value = piece.isoProfile === 'left' ? 'left' : 'right';
+      pieceScaleMode.value = piece.scaleMode === 'native' ? 'native' : 'maxSpan';
+      pieceTargetSpanInput.value = String(piece.targetSpan || 4);
+      pieceGridStepInput.value = String(piece.gridStep || 1);
+      syncScaleModalVisibility();
+      pieceModal.classList.add('open');
+      setTimeout(() => pieceNameInput.select(), 40);
+    });
+
+    document.getElementById('cancelPieceModalBtn').addEventListener('click', () => {
+      pieceModalContext = { mode: 'import', buffer: null, editId: null };
+      glbInput.value = '';
+      pieceModal.classList.remove('open');
+    });
+
+    document.getElementById('confirmPieceModalBtn').addEventListener('click', () => {
+      const chosenProfile = pieceProfileSelect.value === 'left' ? 'left' : 'right';
+      const chosenScaleMode = pieceScaleMode.value === 'native' ? 'native' : 'maxSpan';
+      const rawSpan = parseFloat(pieceTargetSpanInput.value);
+      const chosenSpan = Number.isFinite(rawSpan) && rawSpan >= 0.1 ? rawSpan : 4;
+      const rawStep = parseFloat(pieceGridStepInput.value);
+      const chosenGridStep = Number.isFinite(rawStep) && rawStep >= 0.05 ? rawStep : 1;
+
+      if (pieceModalContext.mode === 'import') {
+        if (!pieceModalContext.buffer) return;
+        const chosenName = pieceNameInput.value.trim() || getNextCorrelativeName();
+        const importedList = catalogPieces.filter((p) => p.kind === 'glb');
+        const newId = `glb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        const base64Data = arrayBufferToBase64(pieceModalContext.buffer);
+
+        importedList.push({
+          id: newId,
+          name: chosenName,
+          kind: 'glb',
+          glbBase64: base64Data,
+          isoProfile: chosenProfile,
+          scaleMode: chosenScaleMode,
+          targetSpan: chosenSpan,
+          gridStep: chosenGridStep
+        });
+
+        rebuildCatalog(importedList);
+        saveStateToStorage();
+        glbInput.value = '';
+        pieceModalContext = { mode: 'import', buffer: null, editId: null };
+        pieceModal.classList.remove('open');
+        activatePieceById(newId);
+        showToast(`Pieza "${chosenName}" importada`);
+      } else if (pieceModalContext.mode === 'edit' && pieceModalContext.editId) {
+        const piece = catalogPieces.find((p) => p.id === pieceModalContext.editId);
+        if (!piece) return;
+
+        const chosenName = pieceNameInput.value.trim() || piece.name;
+        piece.name = chosenName;
+        piece.isoProfile = chosenProfile;
+        piece.scaleMode = chosenScaleMode;
+        piece.targetSpan = chosenSpan;
+        piece.gridStep = chosenGridStep;
+
+        if (piece.kind === 'builtin') {
+          builtinOverrides[piece.id] = {
+            name: chosenName,
+            isoProfile: chosenProfile,
+            scaleMode: chosenScaleMode,
+            targetSpan: chosenSpan,
+            gridStep: chosenGridStep
+          };
+        }
+
+        const selectEl = document.getElementById('pieceSelect');
+        const opt = Array.from(selectEl.options).find((o) => o.value === piece.id);
+        if (opt) opt.textContent = chosenName;
+
+        saveStateToStorage();
+        pieceModalContext = { mode: 'import', buffer: null, editId: null };
+        pieceModal.classList.remove('open');
+        activatePieceById(piece.id);
+        showToast(`Cambios guardados en "${chosenName}"`);
+      }
+    });
+
+    const confirmDeleteModal = document.getElementById('confirmDeleteModal');
+    let pendingDeleteId = null;
+
+    document.getElementById('btnDeletePiece').addEventListener('click', () => {
+      const currentId = document.getElementById('pieceSelect').value;
+      const piece = catalogPieces.find((p) => p.id === currentId);
+      if (!piece) return;
+
+      pendingDeleteId = piece.id;
+      document.getElementById('deletePieceName').textContent = piece.name;
+      confirmDeleteModal.classList.add('open');
+    });
+
+    document.getElementById('cancelDeleteBtn').addEventListener('click', () => {
+      pendingDeleteId = null;
+      confirmDeleteModal.classList.remove('open');
+    });
+
+    document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+      const piece = catalogPieces.find((p) => p.id === pendingDeleteId);
+      confirmDeleteModal.classList.remove('open');
+      if (!piece) {
+        pendingDeleteId = null;
+        return;
+      }
+
+      if (piece.kind === 'builtin') {
+        deletedBuiltinIds.add(piece.id);
+        delete builtinOverrides[piece.id];
+      }
+
+      const remainingImported = catalogPieces.filter((p) => p.kind === 'glb' && p.id !== piece.id);
+      rebuildCatalog(remainingImported);
+      saveStateToStorage();
+
+      const fallbackId = catalogPieces.length > 0 ? catalogPieces[catalogPieces.length - 1].id : null;
+      pendingDeleteId = null;
+      activatePieceById(fallbackId);
+      showToast(`Pieza "${piece.name}" eliminada`);
+    });
+
+    function replaceMarkerBlock(html, startMarker, endMarker, bodyCode) {
+      const sIdx = html.indexOf(startMarker);
+      const eIdx = html.indexOf(endMarker);
+      if (sIdx === -1 || eIdx === -1 || eIdx <= sIdx) return html;
+      return html.slice(0, sIdx + startMarker.length) + `\n    ${bodyCode}\n    ` + html.slice(eIdx);
+    }
+
+    function safeJson(obj) {
+      return JSON.stringify(obj).replace(/<\//g, '<\\/');
+    }
+
+    document.getElementById('btnSaveHtml').addEventListener('click', () => {
+      const state = getSerializableState();
+      const exportScopeId = `export_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+      const docClone = document.documentElement.cloneNode(true);
+      const cloneCanvas = docClone.querySelector('#canvas-container');
+      if (cloneCanvas) cloneCanvas.innerHTML = '';
+
+      const cloneSelect = docClone.querySelector('#pieceSelect');
+      if (cloneSelect) cloneSelect.innerHTML = '';
+
+      docClone.querySelectorAll('.modal-backdrop').forEach((m) => m.classList.remove('open'));
+
+      const cloneProfe = docClone.querySelector('#profePanel');
+      if (cloneProfe) cloneProfe.classList.add('is-hidden');
+
+      const cloneProfeBtn = docClone.querySelector('#btnTeacherMode');
+      if (cloneProfeBtn) {
+        cloneProfeBtn.classList.remove('active');
+        cloneProfeBtn.textContent = '🔒 Modo Profe';
+      }
+
+      const cloneToolbar = docClone.querySelector('#topToolbar');
+      if (cloneToolbar) cloneToolbar.classList.remove('is-hidden');
+      const cloneShowTop = docClone.querySelector('#btnShowTopPanel');
+      if (cloneShowTop) cloneShowTop.style.display = 'none';
+
+      const cloneToast = docClone.querySelector('#toast');
+      if (cloneToast) {
+        cloneToast.classList.remove('visible');
+        cloneToast.textContent = '';
+      }
+
+      let outputHtml = '<!DOCTYPE html>\n' + docClone.outerHTML;
+      outputHtml = replaceMarkerBlock(
+        outputHtml,
+        '// /*__EMBEDDED_SCOPE_START__*/',
+        '// /*__EMBEDDED_SCOPE_END__*/',
+        `const EMBEDDED_SCOPE_ID = ${safeJson(exportScopeId)};`
+      );
+      outputHtml = replaceMarkerBlock(
+        outputHtml,
+        '// /*__EMBEDDED_PIECES_START__*/',
+        '// /*__EMBEDDED_PIECES_END__*/',
+        `const EMBEDDED_PIECES = ${safeJson(state.imported)};`
+      );
+      outputHtml = replaceMarkerBlock(
+        outputHtml,
+        '// /*__EMBEDDED_DELETED_BUILTINS_START__*/',
+        '// /*__EMBEDDED_DELETED_BUILTINS_END__*/',
+        `const EMBEDDED_DELETED_BUILTINS = ${safeJson(state.deletedBuiltins)};`
+      );
+      outputHtml = replaceMarkerBlock(
+        outputHtml,
+        '// /*__EMBEDDED_BUILTIN_OVERRIDES_START__*/',
+        '// /*__EMBEDDED_BUILTIN_OVERRIDES_END__*/',
+        `const EMBEDDED_BUILTIN_OVERRIDES = ${safeJson(state.builtinOverrides)};`
+      );
+      outputHtml = replaceMarkerBlock(
+        outputHtml,
+        '// /*__EMBEDDED_CONFIG_START__*/',
+        '// /*__EMBEDDED_CONFIG_END__*/',
+        `const EMBEDDED_CONFIG = ${safeJson(state.config)};`
+      );
+
+      const blob = new Blob([outputHtml], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'visor_vistas_configurado.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('HTML exportado con piezas y configuración');
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        pinModal.classList.remove('open');
+        pieceModal.classList.remove('open');
+        confirmDeleteModal.classList.remove('open');
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      const w = Math.max(container.clientWidth, 1);
+      const h = Math.max(container.clientHeight, 1);
+      const asp = w / h;
+
+      perspCamera.aspect = asp;
+      perspCamera.updateProjectionMatrix();
+
+      const span = getBoundingSpan();
+      const desiredHalf = Math.max(span * 0.9, 1.35);
+      orthoCamera.left = -desiredHalf * Math.max(1, asp);
+      orthoCamera.right = desiredHalf * Math.max(1, asp);
+      orthoCamera.top = desiredHalf / Math.min(1, asp);
+      orthoCamera.bottom = -desiredHalf / Math.min(1, asp);
+      orthoCamera.updateProjectionMatrix();
+
+      renderer.setSize(w, h);
+    });
+
+    async function init() {
+      setProjectionMode(true);
+      const savedImported = await loadSavedState();
+      applyConfigToUi();
+      rebuildCatalog(savedImported);
+      activatePieceById(catalogPieces[0]?.id || null);
+
+      function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene, activeCamera);
+      }
+      animate();
+    }
+
+    init();
+  </script>
+</body>
+</html>
